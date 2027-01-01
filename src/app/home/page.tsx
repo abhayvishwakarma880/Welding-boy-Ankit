@@ -1,169 +1,123 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import * as THREE from "three";
-import gsap from "gsap";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 const SLIDES = [
-  "/images/sliders/hero-welding-services-khadda.webp",
-  "/images/sliders/hero-steel-gate-fabrication.webp",
-  "/images/sliders/hero-grill-railing-welding.webp",
+  {
+    src: "/images/sliders/hero-welding-services-khadda.webp",
+    alt: "Professional welding and fabrication services in Khadda, Kushinagar",
+  },
+  {
+    src: "/images/sliders/hero-steel-gate-fabrication.webp",
+    alt: "Custom steel and iron gate fabrication by Vishwakarma Welding",
+  },
+  {
+    src: "/images/sliders/hero-grill-railing-welding.webp",
+    alt: "Steel grill and staircase railing welding work",
+  },
 ];
 
+const AUTO_PLAY_INTERVAL = 3500;
+
 export default function HeroSlider() {
-  const mountRef = useRef<HTMLDivElement>(null);
+  const [current, setCurrent] = useState(0);
+  const touchStartX = useRef<number | null>(null);
 
-  useEffect(() => {
-    const el = mountRef.current;
-    if (!el) return;
-
-    let cancelled = false;
-    let timeout: ReturnType<typeof setTimeout>;
-
-    const scene = new THREE.Scene();
-    const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
-    camera.position.z = 1;
-
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    const getSize = () => ({ width: el.clientWidth, height: el.clientHeight });
-    const { width, height } = getSize();
-    renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    el.appendChild(renderer.domElement);
-
-    const uniforms = {
-      texture1: { value: null as THREE.Texture | null },
-      texture2: { value: null as THREE.Texture | null },
-      progress: { value: 0 },
-      screenSize: { value: new THREE.Vector2(width, height) },
-    };
-
-    const material = new THREE.ShaderMaterial({
-      uniforms,
-      vertexShader: `
-        varying vec2 vUv;
-        void main() {
-          vUv = uv;
-          gl_Position = vec4(position, 1.0);
-        }
-      `,
-      fragmentShader: `
-        varying vec2 vUv;
-        uniform sampler2D texture1;
-        uniform sampler2D texture2;
-        uniform float progress;
-        uniform vec2 screenSize;
-
-        vec2 coverUv(vec2 uv, vec2 screenSz, vec2 imageSize) {
-          float screenRatio = screenSz.x / screenSz.y;
-          float imageRatio = imageSize.x / imageSize.y;
-          vec2 newUv = uv;
-          if (screenRatio > imageRatio) {
-            float scale = imageRatio / screenRatio;
-            newUv.y = uv.y * scale + (1.0 - scale) * 0.5;
-          } else {
-            float scale = screenRatio / imageRatio;
-            newUv.x = uv.x * scale + (1.0 - scale) * 0.5;
-          }
-          return newUv;
-        }
-
-        void main() {
-          vec2 uv = coverUv(vUv, screenSize, vec2(1920.0, 1080.0));
-          vec2 center = vec2(0.5, 0.5);
-          float dist = distance(uv, center);
-          float rippleStrength = sin(progress * 3.141592);
-          float ripple = sin(35.0 * dist - progress * 20.0) * 0.015 * rippleStrength;
-          vec2 rippleUv = uv + normalize(uv - center) * ripple;
-          vec4 t1 = texture2D(texture1, rippleUv);
-          vec4 t2 = texture2D(texture2, uv);
-          gl_FragColor = mix(t1, t2, progress);
-        }
-      `,
-    });
-
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
-    scene.add(mesh);
-
-    const rafId = { current: 0 };
-    const animate = () => {
-      rafId.current = requestAnimationFrame(animate);
-      renderer.render(scene, camera);
-    };
-    animate();
-
-    const loader = new THREE.TextureLoader();
-    let currentIndex = 0;
-    let textures: THREE.Texture[] = [];
-
-    const startSlider = (loadedTextures: THREE.Texture[]) => {
-      textures = loadedTextures;
-      uniforms.texture1.value = textures[0];
-      uniforms.texture2.value = textures[1];
-
-      const nextSlide = () => {
-        if (cancelled) return;
-        const nextIndex = (currentIndex + 1) % textures.length;
-        uniforms.texture1.value = textures[currentIndex];
-        uniforms.texture2.value = textures[nextIndex];
-        uniforms.progress.value = 0;
-
-        gsap.to(uniforms.progress, {
-          value: 1,
-          duration: 2,
-          ease: "power2.inOut",
-          onComplete: () => {
-            currentIndex = nextIndex;
-            uniforms.texture1.value = textures[currentIndex];
-            uniforms.progress.value = 0;
-          },
-        });
-      };
-
-      const schedule = () => {
-        timeout = setTimeout(() => {
-          nextSlide();
-          schedule();
-        }, 3500);
-      };
-
-      timeout = setTimeout(() => {
-        nextSlide();
-        schedule();
-      }, 2500);
-    };
-
-    Promise.all(SLIDES.map((src) => loader.loadAsync(src))).then((loaded) => {
-      if (!cancelled) startSlider(loaded);
-      else loaded.forEach((t) => t.dispose());
-    });
-
-    const handleResize = () => {
-      if (!el) return;
-      const { width, height } = getSize();
-      renderer.setSize(width, height);
-      uniforms.screenSize.value.set(width, height);
-    };
-    window.addEventListener("resize", handleResize);
-
-    return () => {
-      cancelled = true;
-      clearTimeout(timeout);
-      cancelAnimationFrame(rafId.current);
-      window.removeEventListener("resize", handleResize);
-      textures.forEach((t) => t.dispose());
-      renderer.dispose();
-      if (el.contains(renderer.domElement)) el.removeChild(renderer.domElement);
-    };
+  const goTo = useCallback((index: number) => {
+    setCurrent((index + SLIDES.length) % SLIDES.length);
   }, []);
 
+  const nextSlide = useCallback(() => {
+    setCurrent((prev) => (prev + 1) % SLIDES.length);
+  }, []);
+
+  const prevSlide = useCallback(() => {
+    setCurrent((prev) => (prev - 1 + SLIDES.length) % SLIDES.length);
+  }, []);
+
+  useEffect(() => {
+    const timer = setInterval(nextSlide, AUTO_PLAY_INTERVAL);
+    return () => clearInterval(timer);
+  }, [current, nextSlide]);
+
+  const handleTouchStart = (e: React.TouchEvent<HTMLElement>) => {
+    touchStartX.current = e.touches[0].clientX;
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent<HTMLElement>) => {
+    if (touchStartX.current === null) return;
+    const deltaX = e.changedTouches[0].clientX - touchStartX.current;
+    touchStartX.current = null;
+    if (Math.abs(deltaX) > 40) {
+      if (deltaX < 0) nextSlide();
+      else prevSlide();
+    }
+  };
+
   return (
-    <section className="relative w-full h-[200px] md:h-screen overflow-hidden">
-      <div ref={mountRef} className="absolute inset-0 w-full h-full" />
-      <div className="sr-only" aria-hidden="true">
-        {SLIDES.map((src, i) => (
-          <Image key={src} src={src} alt="" width={1920} height={1080} priority={i === 0} />
+    <section
+      className="relative w-full h-[200px] md:h-screen overflow-hidden bg-slate-900 select-none"
+      aria-roledescription="carousel"
+      aria-label="Hero Image Slider"
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+    >
+      {/* Slides track */}
+      <div
+        className="flex w-full h-full transition-transform duration-700 ease-in-out"
+        style={{ transform: `translateX(-${current * 100}%)` }}
+      >
+        {SLIDES.map((slide, idx) => (
+          <div
+            key={slide.src}
+            aria-hidden={idx !== current}
+            className="relative w-full h-full shrink-0"
+          >
+            <Image
+              src={slide.src}
+              alt={slide.alt}
+              fill
+              sizes="100vw"
+              className="object-cover"
+              priority={idx === 0}
+            />
+          </div>
+        ))}
+      </div>
+
+      {/* Prev / Next buttons */}
+      <button
+        type="button"
+        onClick={prevSlide}
+        aria-label="Previous slide"
+        className="absolute left-3 md:left-5 top-1/2 -translate-y-1/2 z-20 w-8 h-8 md:w-11 md:h-11 rounded-full bg-black/40 border border-white/25 backdrop-blur-sm flex items-center justify-center text-white hover:bg-brand hover:border-brand transition-colors duration-200 cursor-pointer"
+      >
+        <ChevronLeft className="w-4 h-4 md:w-6 md:h-6" />
+      </button>
+      <button
+        type="button"
+        onClick={nextSlide}
+        aria-label="Next slide"
+        className="absolute right-3 md:right-5 top-1/2 -translate-y-1/2 z-20 w-8 h-8 md:w-11 md:h-11 rounded-full bg-black/40 border border-white/25 backdrop-blur-sm flex items-center justify-center text-white hover:bg-brand hover:border-brand transition-colors duration-200 cursor-pointer"
+      >
+        <ChevronRight className="w-4 h-4 md:w-6 md:h-6" />
+      </button>
+
+      {/* Dots */}
+      <div className="absolute bottom-3 md:bottom-6 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2">
+        {SLIDES.map((slide, idx) => (
+          <button
+            key={slide.src}
+            type="button"
+            onClick={() => goTo(idx)}
+            aria-label={`Go to slide ${idx + 1}`}
+            aria-current={idx === current ? "true" : undefined}
+            className={`h-2 rounded-full transition-all duration-300 cursor-pointer ${
+              idx === current ? "w-7 bg-brand" : "w-2 bg-white/60 hover:bg-white"
+            }`}
+          />
         ))}
       </div>
     </section>

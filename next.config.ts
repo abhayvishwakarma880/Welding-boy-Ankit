@@ -15,7 +15,7 @@ const nextConfig: NextConfig = {
     formats: ["image/webp", "image/avif"],
   },
   experimental: {
-    optimizePackageImports: ["lucide-react", "three", "gsap"],
+    optimizePackageImports: ["lucide-react", "gsap"],
   },
 };
 

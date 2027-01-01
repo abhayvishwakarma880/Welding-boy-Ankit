@@ -187,8 +187,8 @@ export default function BlogDetailClient({
               <div className="flex flex-wrap gap-2 mt-8 pt-6 border-t border-slate-100">
                 <span className="text-xs font-semibold text-slate-400 uppercase tracking-wide mr-1">Tags:</span>
                 {article.tags.map((tag) => (
-                  <span key={tag}
-                    className="px-3 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600 hover:bg-brand/10 hover:text-brand transition-colors cursor-pointer">
+                  <span key={tag}e
+                    className="px-3 py-1 rounded-full text-xs font-medium bg-slat-100 text-slate-600 hover:bg-brand/10 hover:text-brand transition-colors cursor-pointer">
                     #{tag}
                   </span>
                 ))}
