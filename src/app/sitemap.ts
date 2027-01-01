@@ -3,10 +3,17 @@ import { SERVICES } from "@/app/services/servicesData";
 import { GALLERY_ITEMS } from "@/app/gallery/galleryData";
 import { articles } from "@/app/blogs/blogData";
 import { VIDEOS } from "@/app/videos/videosData";
+import {
+  fetchAllActiveProductsForSitemap,
+  fetchAllActiveGalleryForSitemap,
+  fetchActiveVideosServer,
+} from "@/lib/serverApi";
 
 const BASE_URL = "https://vishwakarmawelding.in";
 
-export default function sitemap(): MetadataRoute.Sitemap {
+export const revalidate = 3600;
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date().toISOString();
 
   // ── Static pages ─────────────────────────────────────────────
@@ -30,14 +37,19 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.8,
   }));
 
-  // ── Gallery page with all images (Google Images indexing) ──────
+  // ── Gallery page with dynamic DB images (Google Images indexing) ──
+  const dbGallery = await fetchAllActiveGalleryForSitemap();
+  const galleryImages =
+    dbGallery.length > 0
+      ? dbGallery.map((g) => g.image.url).filter(Boolean)
+      : GALLERY_ITEMS.map((g) => `${BASE_URL}${g.image}`);
   const galleryPages: MetadataRoute.Sitemap = [
     {
       url: `${BASE_URL}/gallery`,
       lastModified: now,
       changeFrequency: "weekly",
       priority: 0.9,
-      images: GALLERY_ITEMS.map((g) => `${BASE_URL}${g.image}`),
+      images: galleryImages,
     },
   ];
 
@@ -49,25 +61,49 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.8,
   }));
 
-  // ── Video page with all videos (Google Video indexing) ─────────
+  // ── Video page with dynamic DB videos (Google Video indexing) ──
+  const dbVideosRes = await fetchActiveVideosServer({ page: 1, limit: 100 });
+  const sitemapVideos =
+    dbVideosRes.data.length > 0
+      ? dbVideosRes.data
+          .filter((v) => Boolean(v.video?.url))
+          .map((v, i) => ({
+            title: `Vishwakarma Welding Work Video ${i + 1}`,
+            description:
+              "Real welding and metal fabrication work by Shree Vishwakarma Welding Shop, Khadda, Kushinagar.",
+            content_loc: v.video.url,
+            thumbnail_loc: `${BASE_URL}/images/sliders/hero-welding-services-khadda.webp`,
+          }))
+      : VIDEOS.map((v) => ({
+          title: v.title,
+          description: v.description,
+          content_loc: `${BASE_URL}${v.src}`,
+          thumbnail_loc: `${BASE_URL}/images/gallery/tin-Shade.webp`,
+        }));
   const videoPages: MetadataRoute.Sitemap = [
     {
       url: `${BASE_URL}/videos`,
       lastModified: now,
       changeFrequency: "weekly",
       priority: 0.9,
-      videos: VIDEOS.map((v) => ({
-        title: v.title,
-        description: v.description,
-        content_loc: `${BASE_URL}${v.src}`,
-        thumbnail_loc: `${BASE_URL}/images/gallery/tin-Shade.webp`,
-      })),
+      videos: sitemapVideos,
     },
   ];
+
+  // ── Dynamic product pages (all active products) ────────────────
+  const activeProducts = await fetchAllActiveProductsForSitemap();
+  const productPages: MetadataRoute.Sitemap = activeProducts.map((p) => ({
+    url: `${BASE_URL}/product/${p.slug || p._id}`,
+    lastModified: p.updatedAt || p.createdAt || now,
+    changeFrequency: "weekly",
+    priority: 0.8,
+    images: p.mainImage?.url ? [p.mainImage.url] : undefined,
+  }));
 
   return [
     ...staticPages,
     ...servicePages,
+    ...productPages,
     ...galleryPages,
     ...blogPages,
     ...videoPages,

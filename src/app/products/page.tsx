@@ -1,88 +1,117 @@
-"use client";
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import ProductsClient from "./ProductsClient";
+import {
+  SITE_URL,
+  fetchActiveCategoriesServer,
+  fetchActiveProductsServer,
+} from "@/lib/serverApi";
 
-import { useState, useEffect, useCallback } from "react";
-import ProductHero from "./ProductHero";
-import FeaturedProducts from "./FeaturedProducts";
-import ProductsGrid from "./ProductsGrid";
-import CustomFabrication from "./CustomFabrication";
-import WhyOurProducts from "./WhyOurProducts";
-import ProductCTA from "./ProductCTA";
-import { getProducts } from "@/apis/products";
-import useCategoryStore from "@/store/useCategoryStore";
+export type { Product } from "./ProductsClient";
 
-export interface Product {
-  _id: string;
-  name: string;
-  category: { _id: string; name: string } | null;
-  price: number;
-  discount: number;
-  finalPrice: number;
-  description: string;
-  mainImage: { url: string; publicId: string };
-  galleryImages: { url: string; publicId: string }[];
-  relatedProducts: string[];
-  aboutThisProduct: string;
-  isActive: boolean;
-  createdAt: string;
-  slug: string;
-}
+export const revalidate = 60;
 
-export default function ProductsPage() {
-  const { categories } = useCategoryStore();
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [activeCategory, setActiveCategory] = useState("All");
-  const [search, setSearch] = useState("");
+export const metadata: Metadata = {
+  title: "Welding & Fabrication Products | Gates, Grills, Railings & Sheds",
+  description:
+    "Explore custom iron and steel gates, safety grills, staircase railings, parking sheds, security doors, and heavy-duty fabrication products in Kushinagar.",
+  alternates: {
+    canonical: `${SITE_URL}/products`,
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
+  openGraph: {
+    title: "Welding & Fabrication Products | Vishwakarma Welding Works",
+    description:
+      "Durable gates, grills, railings, sheds, and custom metal fabrication products built to order.",
+    url: `${SITE_URL}/products`,
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Welding & Fabrication Products | Vishwakarma Welding Works",
+    description:
+      "Durable gates, grills, railings, sheds, and custom metal fabrication products built to order.",
+  },
+};
 
-  const fetchProducts = useCallback(async (cat: string, pg: number, q: string) => {
-    try {
-      setLoading(true);
-      const categoryId = cat === "All" ? "" : categories.find((c: { _id: string; name: string }) => c.name === cat)?._id || "";
-      const res = await getProducts({ page: pg, limit: 12, category: categoryId, search: q, isActive: "true" });
-      if (pg === 1) {
-        setProducts(res.data || []);
-      } else {
-        setProducts((prev) => [...prev, ...(res.data || [])]);
-      }
-      setTotalPages(res.pagination?.totalPages || 1);
-    } catch {
-      setProducts([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [categories]);
+export default async function ProductsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ category?: string; search?: string }>;
+}) {
+  const params = await searchParams;
+  const categoryId = typeof params.category === "string" ? params.category : "";
+  const search = typeof params.search === "string" ? params.search.trim() : "";
 
-  useEffect(() => {
-    setPage(1);
-    fetchProducts(activeCategory, 1, search);
-  }, [activeCategory, search, fetchProducts]);
+  const [categories, productsRes] = await Promise.all([
+    fetchActiveCategoriesServer(),
+    fetchActiveProductsServer({
+      page: 1,
+      limit: 12,
+      category: categoryId,
+      search,
+    }),
+  ]);
 
-  const handleLoadMore = () => {
-    const next = page + 1;
-    setPage(next);
-    fetchProducts(activeCategory, next, search);
+  const itemListJsonLd =
+    productsRes.data.length > 0
+      ? {
+          "@context": "https://schema.org",
+          "@type": "CollectionPage",
+          name: "Welding & Fabrication Products",
+          url: `${SITE_URL}/products`,
+          mainEntity: {
+            "@type": "ItemList",
+            itemListElement: productsRes.data.map((p, index) => ({
+              "@type": "ListItem",
+              position: index + 1,
+              url: `${SITE_URL}/product/${p.slug || p._id}`,
+              name: p.name,
+            })),
+          },
+        }
+      : null;
+
+  const breadcrumbJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: SITE_URL },
+      {
+        "@type": "ListItem",
+        position: 2,
+        name: "Products",
+        item: `${SITE_URL}/products`,
+      },
+    ],
   };
 
   return (
-    <main>
-      <ProductHero />
-      <FeaturedProducts products={products} loading={loading} />
-      <ProductsGrid
-        products={products}
-        loading={loading}
-        page={page}
-        totalPages={totalPages}
-        activeCategory={activeCategory}
-        onCategoryChange={(cat) => { setActiveCategory(cat); setPage(1); }}
-        search={search}
-        onSearch={(q) => { setSearch(q); setPage(1); }}
-        onLoadMore={handleLoadMore}
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
-      <CustomFabrication />
-      <WhyOurProducts />
-      <ProductCTA />
-    </main>
+      {itemListJsonLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(itemListJsonLd) }}
+        />
+      )}
+      <Suspense fallback={null}>
+        <ProductsClient
+          initialProducts={productsRes.data}
+          initialTotalProducts={productsRes.pagination.total || productsRes.data.length}
+          initialTotalPages={productsRes.pagination.totalPages || 1}
+          initialCategoryId={categoryId || "All"}
+          initialCategories={categories}
+          initialSearch={search}
+          hasInitialData={productsRes.ok}
+        />
+      </Suspense>
+    </>
   );
 }

@@ -6,6 +6,7 @@ import { getProducts } from "@/apis/products";
 
 interface Product {
   _id: string;
+  slug?: string;
   name: string;
   mainImage: { url: string };
   category?: { _id: string; name: string };
@@ -61,7 +62,7 @@ export default function Project() {
       >
         {projects.map((p, i) => (
           <Link
-            href={`/product/${p._id}`}
+            href={`/product/${p.slug || p._id}`}
             key={p._id}
             className="flex-none w-[260px] h-[340px] rounded-[20px] overflow-hidden relative snap-center cursor-pointer transition-transform duration-200 ease-out hover:shadow-xl active:scale-[0.97] shadow-md block"
           >

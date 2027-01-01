@@ -9,9 +9,17 @@ interface LoginModalProps {
   isOpen: boolean;
   onClose: () => void;
   pendingProductId?: string | null; // product to wishlist after login
+  subtitle?: string;
+  onLoginSuccess?: (user: Record<string, unknown>, token: string) => Promise<void> | void;
 }
 
-export default function LoginModal({ isOpen, onClose, pendingProductId }: LoginModalProps) {
+export default function LoginModal({
+  isOpen,
+  onClose,
+  pendingProductId,
+  subtitle,
+  onLoginSuccess,
+}: LoginModalProps) {
   const [mobile, setMobile] = useState("");
   const [otpSent, setOtpSent] = useState(false);
   const [otp, setOtp] = useState(["", "", "", ""]);
@@ -93,8 +101,10 @@ export default function LoginModal({ isOpen, onClose, pendingProductId }: LoginM
       const res = await loginUser(mobile, enteredOtp);
       if (res.success) {
         setUser(res.data, res.token);
-        // After login, if there was a pending product to wishlist, do it
-        if (pendingProductId) {
+        // After login, run optional callback (e.g. place pending order) or wishlist pending product
+        if (onLoginSuccess) {
+          await onLoginSuccess(res.data, res.token);
+        } else if (pendingProductId) {
           await addWishlist(pendingProductId, res.token);
         }
         handleClose();
@@ -130,7 +140,7 @@ export default function LoginModal({ isOpen, onClose, pendingProductId }: LoginM
           <div>
             <h2 className="text-lg font-bold text-white">Login to Continue</h2>
             <p className="text-white/70 text-xs mt-0.5">
-              {pendingProductId ? "Login to add this product to your wishlist" : "Enter your mobile number"}
+              {subtitle || (pendingProductId ? "Login to add this product to your wishlist" : "Enter your mobile number")}
             </p>
           </div>
           <button

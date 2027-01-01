@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useState, useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { navLinks } from "./navLink";
+import NavbarSearch from "./NavbarSearch";
 import useCategoryStore from "@/store/useCategoryStore";
 import useUserStore from "@/store/useUserStore";
 
@@ -67,19 +68,8 @@ export default function MobileDrawer({ open, onClose, onLoginClick }: Props) {
         </div>
 
         {/* Search */}
-        <div className="px-4 py-3 border-b border-gray-100">
-          <div className="flex items-center border-2 border-brand rounded-md overflow-hidden">
-            <input
-              type="text"
-              placeholder="Search products, services..."
-              className="flex-1 px-3 py-2 text-sm text-gray-700 outline-none"
-            />
-            <button className="bg-brand text-white px-4 py-3">
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z" />
-              </svg>
-            </button>
-          </div>
+        <div className="px-4 py-3 border-b border-gray-100 relative z-20">
+          <NavbarSearch variant="drawer" onNavigate={onClose} />
         </div>
 
         {/* Scrollable content */}

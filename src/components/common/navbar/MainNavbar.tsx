@@ -5,8 +5,11 @@ import { useState, useRef, useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { navLinks } from "./navLink";
 import MobileDrawer from "./MobileDrawer";
+import NavbarSearch from "./NavbarSearch";
+import { Package } from "lucide-react";
 import useCategoryStore from "@/store/useCategoryStore";
 import useWishlistStore from "@/store/useWishlistStore";
+import useOrderStore from "@/store/useOrderStore";
 import useUserStore from "@/store/useUserStore";
 import LoginModal from "@/components/common/LoginModal";
 import CreateOrderModal from "@/components/common/CreateOrderModal";
@@ -22,6 +25,8 @@ export default function MainNavbar({ isFixed = false }: { isFixed?: boolean }) {
   const { categories } = useCategoryStore();
   const { wishlistIds } = useWishlistStore();
   const wishlistCount = wishlistIds.length;
+  const { orders } = useOrderStore() as { orders: unknown[] };
+  const ordersCount = orders.length;
   const isLoggedIn = useUserStore((s) => s.isLoggedIn);
   const user = useUserStore((s) => s.user);
   const logout = useUserStore((s) => s.logout);
@@ -106,6 +111,8 @@ export default function MainNavbar({ isFixed = false }: { isFixed?: boolean }) {
             {/* Cart icon */}
             <Link
               href="/cart"
+              title="Cart"
+              aria-label="Cart"
               className="relative p-2 text-gray-600 hover:text-brand transition shrink-0"
             >
               <svg
@@ -123,34 +130,27 @@ export default function MainNavbar({ isFixed = false }: { isFixed?: boolean }) {
                 />
               </svg>
             </Link>
+
+            {/* My Orders icon - mobile */}
+            <Link
+              href="/orders"
+              title="My Orders"
+              aria-label="My Orders"
+              className="relative p-2 text-gray-600 hover:text-brand transition shrink-0"
+            >
+              <Package className="h-6 w-6" />
+              {ordersCount > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 bg-brand text-white text-[9px] font-bold rounded-full min-w-[16px] h-4 flex items-center justify-center px-1">
+                  {ordersCount}
+                </span>
+              )}
+            </Link>
           </div>
 
           {/* Mobile Row 2: Search bar + Login/Profile button */}
           <div className="px-4 pb-2.5 flex items-center gap-2">
             {/* Search */}
-            <div className="flex flex-1 items-center border-2 border-brand rounded-md overflow-hidden">
-              <input
-                type="text"
-                placeholder="Search products, services..."
-                className="flex-1 px-1 py-2 text-sm text-gray-700 outline-none bg-white"
-              />
-              <button className="bg-brand text-white px-4 py-3 transition shrink-0">
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  className="h-4 w-4"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z"
-                  />
-                </svg>
-              </button>
-            </div>
+            <NavbarSearch variant="mobile" />
 
             {/* Create Order Button - Mobile */}
             <button
@@ -238,33 +238,26 @@ export default function MainNavbar({ isFixed = false }: { isFixed?: boolean }) {
               <div className="flex-1 flex flex-col">
                 {/* Desktop Row 1: Search + Wishlist + Cart - hidden when fixed */}
                 <div
-                  className={`transition-all duration-300 overflow-hidden ${
+                  className={`transition-all duration-300 ${
                     isFixed
-                      ? "max-h-0 opacity-0 py-0"
+                      ? "max-h-0 opacity-0 py-0 overflow-hidden pointer-events-none"
                       : "max-h-24 opacity-100 py-2 border-b border-gray-100"
                   }`}
                 >
                   <div className="flex items-center gap-4">
                     {/* Search */}
-                    <div className="flex flex-1 items-center border-2 border-brand rounded-md overflow-hidden">
-                      <input
-                        type="text"
-                        placeholder="Search products, services..."
-                        className="flex-1 px-4 py-2 text-sm text-gray-700 outline-none bg-white"
-                      />
-                      <button className="bg-brand text-white px-5 py-2 text-sm font-medium transition">
-                        Search
-                      </button>
-                    </div>
+                    <NavbarSearch variant="desktop" />
 
-                    {/* Wishlist - desktop row 1 */}
+                    {/* Wishlist - desktop row 1 (icon only) */}
                     <Link
                       href="/wishlist"
-                      className="relative flex items-center gap-2 px-5 py-2 border border-gray-200 rounded-lg text-gray-600 hover:text-brand hover:border-brand transition shrink-0 min-w-[130px]"
+                      title="Wishlist"
+                      aria-label="Wishlist"
+                      className="relative flex items-center justify-center p-2.5 border border-gray-200 rounded-lg text-gray-600 hover:text-brand hover:border-brand transition shrink-0"
                     >
                       <svg
                         xmlns="http://www.w3.org/2000/svg"
-                        className="h-6 w-6 shrink-0"
+                        className="h-5 w-5 shrink-0"
                         fill="none"
                         viewBox="0 0 24 24"
                         stroke="currentColor"
@@ -276,7 +269,6 @@ export default function MainNavbar({ isFixed = false }: { isFixed?: boolean }) {
                           d="M4.318 6.318a4.5 4.5 0 016.364 0L12 7.636l1.318-1.318a4.5 4.5 0 116.364 6.364L12 20.364l-7.682-7.682a4.5 4.5 0 010-6.364z"
                         />
                       </svg>
-                      <p className="text-sm font-semibold">Wishlist</p>
                       {wishlistCount > 0 && (
                         <span className="absolute -top-1.5 -right-1.5 bg-red-500 text-white text-[9px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1">
                           {wishlistCount}
@@ -284,14 +276,16 @@ export default function MainNavbar({ isFixed = false }: { isFixed?: boolean }) {
                       )}
                     </Link>
 
-                    {/* Cart */}
+                    {/* Cart - desktop row 1 (icon only) */}
                     <Link
                       href="/cart"
-                      className="flex items-center gap-2 px-5 py-2 border border-gray-200 rounded-lg text-gray-600 hover:text-brand hover:border-brand transition shrink-0 min-w-[130px]"
+                      title="Cart"
+                      aria-label="Cart"
+                      className="relative flex items-center justify-center p-2.5 border border-gray-200 rounded-lg text-gray-600 hover:text-brand hover:border-brand transition shrink-0"
                     >
                       <svg
                         xmlns="http://www.w3.org/2000/svg"
-                        className="h-6 w-6 shrink-0"
+                        className="h-5 w-5 shrink-0"
                         fill="none"
                         viewBox="0 0 24 24"
                         stroke="currentColor"
@@ -303,7 +297,21 @@ export default function MainNavbar({ isFixed = false }: { isFixed?: boolean }) {
                           d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13l-1.5 6h13M7 13L5.4 5M10 21a1 1 0 100-2 1 1 0 000 2zm8 0a1 1 0 100-2 1 1 0 000 2z"
                         />
                       </svg>
-                      <p className="text-sm font-semibold">Cart</p>
+                    </Link>
+
+                    {/* My Orders - desktop row 1 (icon only) */}
+                    <Link
+                      href="/orders"
+                      title="My Orders"
+                      aria-label="My Orders"
+                      className="relative flex items-center justify-center p-2.5 border border-gray-200 rounded-lg text-gray-600 hover:text-brand hover:border-brand transition shrink-0"
+                    >
+                      <Package className="h-5 w-5 shrink-0" />
+                      {ordersCount > 0 && (
+                        <span className="absolute -top-1.5 -right-1.5 bg-brand text-white text-[9px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1">
+                          {ordersCount}
+                        </span>
+                      )}
                     </Link>
 
                   </div>
@@ -406,35 +414,13 @@ export default function MainNavbar({ isFixed = false }: { isFixed?: boolean }) {
 
                   {/* Search box - only when fixed */}
                   <div
-                    className={`transition-all duration-300 ${
+                    className={`transition-all duration-300 shrink-0 ${
                       isFixed
-                        ? "w-48 opacity-100 mx-2"
-                        : "w-0 opacity-0 pointer-events-none"
+                        ? "w-52 opacity-100 mx-2"
+                        : "w-0 opacity-0 pointer-events-none overflow-hidden"
                     }`}
                   >
-                    <div className="flex items-center border-2 border-brand rounded-md overflow-hidden w-full">
-                      <input
-                        type="text"
-                        placeholder="Search..."
-                        className="w-full px-3 py-1.5 text-sm text-gray-700 outline-none bg-white min-w-0"
-                      />
-                      <button className="bg-brand text-white px-3 py-2 transition shrink-0">
-                        <svg
-                          xmlns="http://www.w3.org/2000/svg"
-                          className="h-4 w-4"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z"
-                          />
-                        </svg>
-                      </button>
-                    </div>
+                    <NavbarSearch variant="compact" />
                   </div>
 
                   {/* Wishlist + Cart — only when fixed/scrolled */}
@@ -447,7 +433,9 @@ export default function MainNavbar({ isFixed = false }: { isFixed?: boolean }) {
                   >
                     <Link
                       href="/wishlist"
-                      className="relative flex items-center gap-1.5 px-3 py-1.5 border border-gray-200 rounded-lg text-gray-600 hover:text-brand hover:border-brand transition text-sm font-medium"
+                      title="Wishlist"
+                      aria-label="Wishlist"
+                      className="relative flex items-center justify-center p-2 border border-gray-200 rounded-lg text-gray-600 hover:text-brand hover:border-brand transition"
                     >
                       <svg
                         xmlns="http://www.w3.org/2000/svg"
@@ -463,7 +451,6 @@ export default function MainNavbar({ isFixed = false }: { isFixed?: boolean }) {
                           d="M4.318 6.318a4.5 4.5 0 016.364 0L12 7.636l1.318-1.318a4.5 4.5 0 116.364 6.364L12 20.364l-7.682-7.682a4.5 4.5 0 010-6.364z"
                         />
                       </svg>
-                      Wishlist
                       {wishlistCount > 0 && (
                         <span className="absolute -top-1.5 -right-1.5 bg-red-500 text-white text-[9px] font-bold rounded-full min-w-[16px] h-4 flex items-center justify-center px-1">
                           {wishlistCount}
@@ -472,7 +459,9 @@ export default function MainNavbar({ isFixed = false }: { isFixed?: boolean }) {
                     </Link>
                     <Link
                       href="/cart"
-                      className="flex items-center gap-1.5 px-3 py-1.5 bg-brand text-white rounded-lg transition text-sm font-medium"
+                      title="Cart"
+                      aria-label="Cart"
+                      className="relative flex items-center justify-center p-2 border border-gray-200 rounded-lg text-gray-600 hover:text-brand hover:border-brand transition"
                     >
                       <svg
                         xmlns="http://www.w3.org/2000/svg"
@@ -488,7 +477,19 @@ export default function MainNavbar({ isFixed = false }: { isFixed?: boolean }) {
                           d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13l-1.5 6h13M7 13L5.4 5M10 21a1 1 0 100-2 1 1 0 000 2zm8 0a1 1 0 100-2 1 1 0 000 2z"
                         />
                       </svg>
-                      Cart
+                    </Link>
+                    <Link
+                      href="/orders"
+                      title="My Orders"
+                      aria-label="My Orders"
+                      className="relative flex items-center justify-center p-2 bg-brand text-white rounded-lg hover:opacity-90 transition"
+                    >
+                      <Package className="h-4 w-4 shrink-0" />
+                      {ordersCount > 0 && (
+                        <span className="absolute -top-1.5 -right-1.5 bg-emerald-600 text-white text-[9px] font-bold rounded-full min-w-[16px] h-4 flex items-center justify-center px-1">
+                          {ordersCount}
+                        </span>
+                      )}
                     </Link>
                     {/* Create Order Fixed Navbar */}
                     {/* <button

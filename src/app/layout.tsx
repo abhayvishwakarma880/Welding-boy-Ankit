@@ -63,8 +63,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${outfit.variable} antialiased`}>
-      <body style={{ fontFamily: "var(--font-outfit), Outfit, sans-serif" }}>
+    <html lang="en" className={`${outfit.variable} antialiased`} suppressHydrationWarning>
+      <body style={{ fontFamily: "var(--font-outfit), Outfit, sans-serif" }} suppressHydrationWarning>
         {/* Google Translate — hidden default widget */}
         <div id="google_translate_element" style={{ display: "none" }} />
         <Script

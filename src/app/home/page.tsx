@@ -58,7 +58,7 @@ export default function HeroSlider() {
 
   return (
     <section
-      className="relative w-full h-[200px] md:h-screen overflow-hidden bg-slate-900 select-none"
+      className="relative w-full h-[200px] sm:h-[300px] md:h-[520px] lg:h-[560px] overflow-hidden bg-slate-900 select-none"
       aria-roledescription="carousel"
       aria-label="Hero Image Slider"
       onTouchStart={handleTouchStart}
